@@ -1,3 +1,5 @@
+[![Agnes health score](https://app.agnes.dev/badge/1fb3318d-ed94-4828-b5d4-0540ef90862e.svg)](https://app.agnes.dev/p/1fb3318d-ed94-4828-b5d4-0540ef90862e)
+
 # eslint-plugin-trust-boundary
 
 **Lint the lines between browser, server and cloud.**
