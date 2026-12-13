@@ -9,7 +9,7 @@ A *trust boundary* is where data or control passes between parts that trust each
 | Crossing | What goes wrong | Rules |
 |---|---|---|
 | **Browser → server** | Input from the browser reaches server code without being validated | [`astro-action-input`](#astro-action-input), [`tanstack-server-fn-validator`](#tanstack-server-fn-validator), [`h3-validated-input`](#h3-validated-input) |
-| **Server → browser** | Secrets and server-only code end up in the browser bundle | [`no-secret-public-env`](#no-secret-public-env), [`no-server-import-in-client`](#no-server-import-in-client) |
+| **Server → browser** | Secrets and server-only code end up in the browser bundle | [`no-secret-public-env`](#no-secret-public-env), [`no-secret-in-define`](#no-secret-in-define), [`no-server-import-in-client`](#no-server-import-in-client) |
 | **Internet → your cloud** | Infrastructure code (AWS CDK, Pulumi, SST) removes the perimeter, or lets one service reach everything | [`no-public-bucket`](#no-public-bucket), [`no-open-ingress`](#no-open-ingress), [`no-public-database`](#no-public-database), [`no-wildcard-iam`](#no-wildcard-iam) |
 
 The rules read the code where it's written, without running it: no build, no `cdk synth`, no `pulumi preview`. Each one only reports what the source states plainly. When the code doesn't say (a value from a variable, a port from config), the rule stays quiet. So a clean run doesn't mean the code is secure; a finding means there's a crossing to look at.
@@ -75,7 +75,7 @@ Everything in the browser bundle is public. These rules catch server things cros
 
 ### `no-secret-public-env`
 
-Frameworks copy variables with a public prefix (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, ...) into the bundle. A name with `SECRET`, `PRIVATE_KEY`, `PASSWORD`, `SERVICE_ROLE`, `DATABASE_URL` and the like, or an AI or email provider's key (`OPENAI`, `ANTHROPIC`, `RESEND`, ...), is a secret everyone can read:
+Frameworks copy variables with a public prefix (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, ...) into the bundle. A name with `SECRET`, `PRIVATE_KEY`, `PASSWORD`, `SERVICE_ROLE`, `DATABASE_URL` and the like, or the key of an AI, email or database provider (`OPENAI`, `ANTHROPIC`, `GEMINI`, `RESEND`, `UPSTASH`, ...), is a secret everyone can read:
 
 ```ts
 process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;       // ❌
@@ -83,6 +83,24 @@ process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;  // ✅
 ```
 
 Even in a file that only runs on the server, the prefix means one stray use in a component ships the value, and the name tells everyone reading the code that it's safe to do so. Keys that are public by design (publishable keys, Supabase's anon key, Firebase's API key, Mapbox's access token) are not reported. Reads `process.env`, `import.meta.env`, destructuring from either, and `$env/static/public` / `astro:env/client` imports.
+
+### `no-secret-in-define`
+
+A build config can copy any variable into the bundle, prefix or not. Vite's and esbuild's `define`, webpack's and Rspack's `DefinePlugin` and `EnvironmentPlugin`, and Next.js's `env` option replace an expression with the variable's value when the code is built. This rule reports a replacement whose name, or the variable it reads, looks like a secret (the same names as `no-secret-public-env`), and a `define` that copies a whole environment object:
+
+```ts
+// vite.config.ts
+const env = loadEnv(mode, ".", "");
+export default defineConfig({
+  define: {
+    "process.env.GEMINI_API_KEY": JSON.stringify(env.GEMINI_API_KEY), // ❌ the key is now in the bundle
+    "process.env": env,                                                 // ❌ and so is everything else
+    __APP_VERSION__: JSON.stringify(pkg.version),                      // ✅
+  },
+});
+```
+
+The code reading `process.env.GEMINI_API_KEY` looks like server code, but after the build it's a string in a public file. Call the API from a server route or function instead. Reads `define` in Vite-based configs (`vite`, `astro`, `nuxt`, `svelte`, `rsbuild`, ... `.config` files, not `vitest`) and in esbuild's `build`, `context` and `transform` calls, `new DefinePlugin(...)` and `new EnvironmentPlugin(...)` anywhere, and `env` in `next.config`.
 
 ### `no-server-import-in-client`
 

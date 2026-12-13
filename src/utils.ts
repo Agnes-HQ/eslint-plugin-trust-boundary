@@ -3,6 +3,19 @@ import type * as ESTree from "estree";
 
 export const docsUrl = (rule: string) => `https://github.com/Agnes-HQ/eslint-plugin-trust-boundary#${rule}`;
 
+/** Paid APIs and hosted databases whose key or token is a secret: AI, email, messaging, Upstash and Turso. */
+const PAID_API = "OPENAI|ANTHROPIC|GEMINI|GOOGLE_AI|GOOGLE_GENAI|GOOGLE_GENERATIVE_AI|MISTRAL|GROQ|COHERE|REPLICATE|DEEPSEEK|PERPLEXITY|OPENROUTER|XAI|TOGETHER|FIREWORKS|HUGGINGFACE|HF|ELEVENLABS|RESEND|SENDGRID|MAILGUN|POSTMARK|TWILIO|UPSTASH|TURSO";
+/**
+ * Names that hold secrets. Deliberately not `_KEY` or `_TOKEN` alone: publishable keys, Supabase's anon key, Firebase's
+ * API key and Mapbox's access token are public by design. A provider name counts at the start of the name or after `_`.
+ */
+const SECRET = new RegExp(
+  `SECRET|PRIVATE_KEY|PRIVATE_TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|SERVICE_KEY|DATABASE_URL|DB_URL|CONNECTION_STRING|SIGNING_KEY|ENCRYPTION_KEY|MASTER_KEY|(?:^|_)(?:${PAID_API})\\w*(?:KEY|TOKEN)`,
+);
+
+/** Whether an environment variable's name says it holds a secret. */
+export const looksSecret = (name: string) => SECRET.test(name);
+
 /** A node with the parent pointer ESLint adds. */
 export type WithParent<T extends ESTree.Node = ESTree.Node> = T & { parent?: WithParent | null };
 

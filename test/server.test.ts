@@ -69,6 +69,39 @@ tester.run("no-secret-public-env", rules["no-secret-public-env"], {
     { code: "const { NUXT_PUBLIC_DATABASE_URL } = process.env;", errors: 1 },
     { code: 'import { PUBLIC_JWT_SECRET } from "$env/static/public";', errors: 1 },
     { code: "const k = import.meta.env.PUBLIC_ANTHROPIC_API_KEY;", errors: 1 },
+    { code: "const k = import.meta.env.VITE_GEMINI_API_KEY;", errors: 1 },
+    { code: "const k = process.env.NEXT_PUBLIC_HF_TOKEN;", errors: 1 },
+  ],
+});
+
+tester.run("no-secret-in-define", rules["no-secret-in-define"], {
+  valid: [
+    { filename: "vite.config.ts", code: 'export default defineConfig({ define: { __APP_VERSION__: JSON.stringify(pkg.version), "process.env.NODE_ENV": JSON.stringify(mode) } });' },
+    { filename: "vite.config.ts", code: 'export default defineConfig({ define: { "import.meta.env.VITE_FIREBASE_API_KEY": JSON.stringify(env.VITE_FIREBASE_API_KEY) } });' },
+    { filename: "vite.config.ts", code: 'export default defineConfig({ define: { "process.env": {} } });' },
+    // Vitest's define never reaches a browser bundle, and other files' `define` is something else
+    { filename: "vitest.config.ts", code: "export default defineConfig({ define: { OPENAI_API_KEY: JSON.stringify(process.env.OPENAI_API_KEY) } });" },
+    { filename: "src/store.ts", code: "const store = { define: { OPENAI_API_KEY: process.env.OPENAI_API_KEY } };" },
+    { filename: "next.config.mjs", code: "export default { env: { NEXT_PUBLIC_SITE_URL: process.env.SITE_URL } };" },
+    { filename: "webpack.config.js", code: 'new webpack.DefinePlugin({ "process.env.NODE_ENV": JSON.stringify("production") });' },
+    { filename: "webpack.config.js", code: 'new EnvironmentPlugin(["NODE_ENV", "DEBUG"]);' },
+  ],
+  invalid: [
+    {
+      // the Google AI Studio template
+      filename: "vite.config.ts",
+      code: 'export default defineConfig(({ mode }) => { const env = loadEnv(mode, ".", ""); return { define: { "process.env.API_KEY": JSON.stringify(env.GEMINI_API_KEY), "process.env.GEMINI_API_KEY": JSON.stringify(env.GEMINI_API_KEY) } }; });',
+      errors: [{ messageId: "secret", data: { name: "GEMINI_API_KEY", where: "`define`" } }, { messageId: "secret", data: { name: "GEMINI_API_KEY", where: "`define`" } }],
+    },
+    { filename: "vite.config.js", code: 'export default { define: { "process.env.OPENAI_API_KEY": JSON.stringify(process.env.OPENAI_API_KEY) } };', errors: 1 },
+    { filename: "astro.config.mjs", code: "export default defineConfig({ vite: { define: { __STRIPE__: JSON.stringify(process.env.STRIPE_SECRET_KEY) } } });", errors: 1 },
+    { filename: "vite.config.ts", code: 'export default defineConfig({ define: { "process.env": env } });', errors: [{ messageId: "all", data: { name: "process.env", where: "`define`" } }] },
+    { filename: "vite.config.ts", code: 'export default defineConfig({ define: { "process.env": process.env } });', errors: [{ messageId: "all" }] },
+    { filename: "scripts/build.mjs", code: 'await esbuild.build({ entryPoints: ["src/app.ts"], define: { ANTHROPIC_API_KEY: JSON.stringify(process.env.ANTHROPIC_API_KEY) } });', errors: 1 },
+    { filename: "next.config.ts", code: "const config = { env: { DATABASE_URL: process.env.DATABASE_URL } }; export default config;", errors: [{ messageId: "secret", data: { name: "DATABASE_URL", where: "Next.js's `env` option" } }] },
+    { filename: "next.config.mjs", code: "export default { env: { UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN } };", errors: 1 },
+    { filename: "webpack.config.js", code: 'new webpack.DefinePlugin({ "process.env.GOOGLE_GENERATIVE_AI_API_KEY": JSON.stringify(process.env.GOOGLE_GENERATIVE_AI_API_KEY) });', errors: 1 },
+    { filename: "rspack.config.js", code: 'new rspack.EnvironmentPlugin(["NODE_ENV", "OPENROUTER_API_KEY"]);', errors: [{ messageId: "secret", data: { name: "OPENROUTER_API_KEY", where: "`EnvironmentPlugin`" } }] },
   ],
 });
 
