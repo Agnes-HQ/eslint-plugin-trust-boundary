@@ -1,19 +1,13 @@
 import type { Rule } from "eslint";
 import type * as ESTree from "estree";
-import { docsUrl, memberPath, propertyName } from "../utils";
+import { docsUrl, looksSecret, memberPath, propertyName } from "../utils";
 
 /** Prefixes that frameworks inline into the browser bundle. */
 const PUBLIC = /^(?:NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_|EXPO_PUBLIC_|REACT_APP_|GATSBY_|VUE_APP_|STORYBOOK_)/;
-/**
- * Names that hold secrets. Deliberately not `_KEY` or `_TOKEN` alone: publishable keys, Supabase's anon key, Firebase's
- * API key and Mapbox's access token are public by design.
- */
-const SECRET =
-  /SECRET|PRIVATE_KEY|PRIVATE_TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|SERVICE_KEY|DATABASE_URL|DB_URL|CONNECTION_STRING|SIGNING_KEY|ENCRYPTION_KEY|MASTER_KEY|(?:OPENAI|ANTHROPIC|MISTRAL|GROQ|COHERE|REPLICATE|DEEPSEEK|PERPLEXITY|ELEVENLABS|RESEND|SENDGRID|MAILGUN|POSTMARK|TWILIO)\w*(?:KEY|TOKEN)/;
 /** Modules whose exports are public variables. */
 const PUBLIC_ENV_MODULE = /^(?:\$env\/(?:static|dynamic)\/public|astro:env\/client)$/;
 
-export const looksSecretAndPublic = (name: string) => PUBLIC.test(name) && SECRET.test(name);
+const looksSecretAndPublic = (name: string) => PUBLIC.test(name) && looksSecret(name);
 
 const isEnvObject = (node: ESTree.Node) => {
   const path = memberPath(node);
